@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Si-BAGEUR - Asesmen Karakter Murid</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Poppins', 'sans-serif'] },
+                    colors: {
+                        gold: '#d4af37',
+                        'gold-light': '#f9f1d8',
+                        'gold-dark': '#aa8c2c',
+                        primary: '#2ecc71',
+                        'primary-dark': '#27ae60',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js & PDF Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+            --bg-gradient: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            --text-main: #1f2937;
+        }
+
+        .dark {
+            --glass-bg: rgba(30, 41, 59, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --text-main: #f8fafc;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            transition: all 0.3s ease;
+            min-height: 100vh;
+        }
+
+        /* Decorative Background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -10%; left: -10%;
+            width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(212,175,55,0.15) 0%, transparent 70%);
+            z-index: -1;
+            border-radius: 50%;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            bottom: -10%; right: -10%;
+            width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(46,204,113,0.15) 0%, transparent 70%);
+            z-index: -1;
+            border-radius: 50%;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+        }
+
+        .section-hidden { display: none !important; }
+        
+        .radio-likert:checked + div {
+            transform: scale(1.05);
+            border-color: currentColor;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Likert Colors */
+        .likert-1:checked + div { background-color: #fee2e2; color: #ef4444; border-color: #ef4444; }
+        .likert-2:checked + div { background-color: #ffedd5; color: #f97316; border-color: #f97316; }
+        .likert-3:checked + div { background-color: #dbeafe; color: #3b82f6; border-color: #3b82f6; }
+        .likert-4:checked + div { background-color: #dcfce7; color: #22c55e; border-color: #22c55e; }
+
+        .dark .likert-1:checked + div { background-color: rgba(239, 68, 68, 0.2); }
+        .dark .likert-2:checked + div { background-color: rgba(249, 115, 22, 0.2); }
+        .dark .likert-3:checked + div { background-color: rgba(59, 130, 246, 0.2); }
+        .dark .likert-4:checked + div { background-color: rgba(34, 197, 94, 0.2); }
+
+        /* Toast Animation */
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .toast-animate { animation: slideIn 0.3s ease forwards; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body, .glass { background: white !important; box-shadow: none !important; border: none !important; color: black !important; }
+            .dark { color: black !important; background: white !important; }
+        }
+    </style>
+</head>
+<body class="antialiased flex flex-col min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="glass sticky top-0 z-50 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-20">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-gold to-primary flex items-center justify-center text-white text-2xl mr-4 drop-shadow-md">
+                        <i class="fas fa-hands-holding-heart"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gold-dark to-primary-dark dark:from-gold dark:to-primary">Si-BAGEUR</h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Sistem Bina Akhlak, Guna-laku, Etika & Uripna-Rasa</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <div class="hidden md:flex space-x-1" id="nav-links">
+                        <button id="nav-btn-beranda" onclick="nav('beranda')" class="nav-btn active px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition font-medium text-sm text-primary-dark dark:text-primary"><i class="fas fa-home mr-2"></i>Beranda</button>
+                        <button id="nav-btn-asesmen" onclick="nav('asesmen')" class="nav-btn px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition font-medium text-sm text-gray-600 dark:text-gray-300"><i class="fas fa-clipboard-list mr-2"></i>Asesmen</button>
+                        <button id="nav-btn-dashboard" onclick="nav('dashboard')" class="nav-btn px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition font-medium text-sm text-gray-600 dark:text-gray-300"><i class="fas fa-chart-line mr-2"></i>Dashboard BK</button>
+                        <button id="nav-btn-pengaturan" onclick="nav('pengaturan')" class="nav-btn px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition font-medium text-sm text-gray-600 dark:text-gray-300"><i class="fas fa-cog mr-2"></i>Pengaturan</button>
+                    </div>
+                    
+                    <button onclick="toggleDarkMode()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition text-gray-600 dark:text-gray-300 focus:outline-none">
+                        <i id="theme-icon" class="fas fa-moon text-lg"></i>
+                    </button>
+                    
+                    <button onclick="document.getElementById('mobile-menu').classList.toggle('hidden')" class="md:hidden p-2 rounded-lg text-gray-600 dark:text-gray-300 focus:outline-none">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden glass border-t border-gray-200 dark:border-gray-700">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <button onclick="nav('beranda'); document.getElementById('mobile-menu').classList.add('hidden')" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fas fa-home mr-2 w-5"></i>Beranda</button>
+                <button onclick="nav('asesmen'); document.getElementById('mobile-menu').classList.add('hidden')" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fas fa-clipboard-list mr-2 w-5"></i>Asesmen</button>
+                <button onclick="nav('dashboard'); document.getElementById('mobile-menu').classList.add('hidden')" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fas fa-chart-line mr-2 w-5"></i>Dashboard BK</button>
+                <button onclick="nav('pengaturan'); document.getElementById('mobile-menu').classList.add('hidden')" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><i class="fas fa-cog mr-2 w-5"></i>Pengaturan</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- ================= BERANDA ================= -->
+        <section id="sec-beranda" class="space-y-8 animate-fade-in">
+            <div class="glass rounded-3xl p-8 md:p-12 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-gold via-yellow-400 to-primary"></div>
+                <h1 class="text-4xl md:text-5xl font-bold mb-4">Wilujeng Sumping di <span class="text-transparent bg-clip-text bg-gradient-to-r from-gold-dark to-primary-dark dark:from-gold dark:to-primary">Si-BAGEUR</span></h1>
+                <p class="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-3xl mx-auto">
+                    Aplikasi layanan murid profesional untuk memetakan profil karakter secara mandiri dan komprehensif. Nama "Si-BAGEUR" mengandung harapan agar setiap murid tumbuh menjadi pribadi yang baik hati, berbudi luhur, dan berakhlak mulia.
+                </p>
+                <button onclick="nav('asesmen')" class="bg-gradient-to-r from-gold-dark to-primary-dark hover:from-gold hover:to-primary text-white font-semibold py-3 px-8 rounded-full shadow-lg transform transition hover:-translate-y-1 hover:shadow-xl text-lg">
+                    <i class="fas fa-rocket mr-2"></i>Mulai Asesmen Karakter
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass rounded-2xl p-6 border-t-4 border-t-blue-500">
+                    <div class="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-500 mb-4 text-xl"><i class="fas fa-brain"></i></div>
+                    <h3 class="text-xl font-semibold mb-2">6 Dimensi Karakter</h3>
+                    <p class="text-gray-600 dark:text-gray-400 text-sm">Mengukur tingkat kedisiplinan, tanggung jawab, kejujuran, kepedulian, percaya diri, dan ketekunan murid berdasarkan penilaian diri.</p>
+                </div>
+                <div class="glass rounded-2xl p-6 border-t-4 border-t-gold">
+                    <div class="w-12 h-12 rounded-full bg-yellow-100 dark:bg-yellow-900 flex items-center justify-center text-gold mb-4 text-xl"><i class="fas fa-robot"></i></div>
+                    <h3 class="text-xl font-semibold mb-2">Analisis Otomatis</h3>
+                    <p class="text-gray-600 dark:text-gray-400 text-sm">Menghasilkan profil naratif, grafik radar interaktif, dan rekomendasi pembinaan secara instan.</p>
+                </div>
+                <div class="glass rounded-2xl p-6 border-t-4 border-t-primary">
+                    <div class="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center text-primary mb-4 text-xl"><i class="fas fa-file-pdf"></i></div>
+                    <h3 class="text-xl font-semibold mb-2">Laporan Profesional</h3>
+                    <p class="text-gray-600 dark:text-gray-400 text-sm">Simpan hasil berupa file PDF atau kirimkan narasi laporan langsung melalui WhatsApp Guru BK.</p>
+                </div>
+            </div>
+            
+            <div class="glass rounded-2xl p-6 text-sm text-gray-500 dark:text-gray-400 border-l-4 border-yellow-500">
+                <p><strong>Catatan Penting:</strong> Hasil asesmen digunakan sebagai dasar pemetaan awal, pembinaan karakter, penguatan Profil Pelajar Pancasila, dan layanan bimbingan konseling. Aplikasi ini bersifat reflektif dan tidak digunakan untuk diagnosis medis psikologis.</p>
+            </div>
+        </section>
+
+        <!-- ================= ASESMEN ================= -->
+        <section id="sec-asesmen" class="section-hidden space-y-6">
+            
+            <!-- Progress Bar -->
+            <div class="glass rounded-full h-3 mb-6 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-gold to-primary transition-all duration-500" style="width: 25%;"></div>
+            </div>
+
+            <form id="form-asesmen" onsubmit="submitAsesmen(event)">
+                
+                <!-- Step 1: Data Murid -->
+                <div id="step-1" class="glass rounded-2xl p-6 md:p-8 animate-fade-in">
+                    <h2 class="text-2xl font-bold mb-6 border-b pb-2 border-gray-200 dark:border-gray-700"><i class="fas fa-user-graduate text-gold mr-3"></i>Data Murid</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Nama Lengkap Murid *</label>
+                            <input type="text" id="in-nama" required class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Nomor Induk Siswa (NIS) *</label>
+                            <input type="number" id="in-nis" required class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Jenis Kelamin *</label>
+                            <select id="in-jk" required class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition">
+                                <option value="">-- Pilih Jenis Kelamin --</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Kelas *</label>
+                            <select id="in-kelas" required class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition">
+                                <option value="">-- Pilih Kelas --</option>
+                                <optgroup label="Kelas 7">
+                                    <option value="7A">7A</option><option value="7B">7B</option><option value="7C">7C</option><option value="7D">7D</option><option value="7E">7E</option><option value="7F">7F</option><option value="7G">7G</option><option value="7H">7H</option>
+                                </optgroup>
+                                <optgroup label="Kelas 8">
+                                    <option value="8A">8A</option><option value="8B">8B</option><option value="8C">8C</option><option value="8D">8D</option><option value="8E">8E</option><option value="8F">8F</option><option value="8G">8G</option><option value="8H">8H</option>
+                                </optgroup>
+                                <optgroup label="Kelas 9">
+                                    <option value="9A">9A</option><option value="9B">9B</option><option value="9C">9C</option><option value="9D">9D</option><option value="9E">9E</option><option value="9F">9F</option><option value="9G">9G</option><option value="9H">9H</option><option value="9I">9I</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-end">
+                        <button type="button" onclick="nextStep(2)" class="bg-primary hover:bg-primary-dark text-white font-semibold py-2 px-6 rounded-lg transition shadow-md">Lanjut <i class="fas fa-arrow-right ml-2"></i></button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Kuesioner Self-Assessment -->
+                <div id="step-2" class="section-hidden glass rounded-2xl p-6 md:p-8 animate-fade-in">
+                    <h2 class="text-2xl font-bold mb-2 border-b pb-2 border-gray-200 dark:border-gray-700"><i class="fas fa-clipboard-check text-gold mr-3"></i>Asesmen Karakter (Penilaian Diri)</h2>
+                    <div class="flex flex-wrap gap-4 mb-6 text-sm">
+                        <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full font-medium">1 = Tidak Pernah (TP)</span>
+                        <span class="px-3 py-1 bg-orange-100 text-orange-700 rounded-full font-medium">2 = Jarang (Jr)</span>
+                        <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full font-medium">3 = Sering (Sr)</span>
+                        <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full font-medium">4 = Selalu (Sl)</span>
+                    </div>
+
+                    <div id="kuesioner-container" class="space-y-6">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <div class="mt-8 flex justify-between">
+                        <button type="button" onclick="prevStep(1)" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-6 rounded-lg transition shadow-md"><i class="fas fa-arrow-left mr-2"></i> Kembali</button>
+                        <button type="button" onclick="nextStep(3)" class="bg-primary hover:bg-primary-dark text-white font-semibold py-2 px-6 rounded-lg transition shadow-md">Lanjut <i class="fas fa-arrow-right ml-2"></i></button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Jurnal Refleksi -->
+                <div id="step-3" class="section-hidden glass rounded-2xl p-6 md:p-8 animate-fade-in">
+                    <h2 class="text-2xl font-bold mb-6 border-b pb-2 border-gray-200 dark:border-gray-700"><i class="fas fa-book-open text-gold mr-3"></i>Jurnal Refleksi Karakter</h2>
+                    
+                    <div class="space-y-6">
+                        <div class="p-5 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+                            <h3 class="text-lg font-semibold mb-3 text-blue-600 dark:text-blue-400"><i class="fas fa-pen-nib mr-2"></i>Jurnal Refleksi Murid</h3>
+                            <label class="block text-sm mb-2">1. Pengalaman berbuat baik yang paling berkesan minggu ini:</label>
+                            <textarea id="jurnal-1" rows="3" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:ring-2 focus:ring-primary outline-none transition mb-4"></textarea>
+                            
+                            <label class="block text-sm mb-2">2. Tantangan/kesulitan yang dihadapi dalam menjaga karakter baik:</label>
+                            <textarea id="jurnal-2" rows="3" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:ring-2 focus:ring-primary outline-none transition mb-4"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex justify-between">
+                        <button type="button" onclick="prevStep(2)" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-6 rounded-lg transition shadow-md"><i class="fas fa-arrow-left mr-2"></i> Kembali</button>
+                        <button type="submit" class="bg-gradient-to-r from-gold to-primary hover:from-gold-dark hover:to-primary-dark text-white font-bold py-2 px-8 rounded-lg transition shadow-lg text-lg"><i class="fas fa-check-circle mr-2"></i>Selesai & Proses Hasil</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- ================= LAPORAN INDIVIDU (HASIL) ================= -->
+        <section id="sec-laporan" class="section-hidden space-y-6">
+            <div class="flex justify-between items-center no-print">
+                <button onclick="nav('asesmen'); document.getElementById('step-1').classList.remove('section-hidden'); document.getElementById('step-2').classList.add('section-hidden'); document.getElementById('step-3').classList.add('section-hidden'); document.getElementById('form-asesmen').reset();" class="bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg"><i class="fas fa-plus mr-2"></i>Asesmen Baru</button>
+                <div class="space-x-2">
+                    <button onclick="kirimWA()" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg shadow"><i class="fab fa-whatsapp mr-2"></i>Kirim ke WA</button>
+                    <button onclick="cetakPDF()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg shadow"><i class="fas fa-file-pdf mr-2"></i>Unduh PDF</button>
+                </div>
+            </div>
+
+            <!-- Area to Print -->
+            <div id="area-cetak" class="glass rounded-2xl p-8 md:p-12 relative bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+                <!-- Header Laporan -->
+                <div class="flex flex-col md:flex-row items-center border-b-2 border-gray-300 dark:border-gray-700 pb-6 mb-6">
+                    <div class="w-20 h-20 rounded-full bg-gradient-to-br from-gold to-primary flex items-center justify-center text-white text-4xl mb-4 md:mb-0 md:mr-6 drop-shadow-md">
+                        <i class="fas fa-hands-holding-heart"></i>
+                    </div>
+                    <div class="text-center md:text-left">
+                        <h2 class="text-2xl font-bold uppercase" id="lap-sekolah">SMP Negeri 3 Ciawi</h2>
+                        <h3 class="text-xl text-primary font-semibold">Laporan Pemetaan Karakter (Si-BAGEUR)</h3>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Hasil Penilaian Diri (Self-Assessment) Murid</p>
+                    </div>
+                </div>
+
+                <!-- Identitas -->
+                <div class="grid grid-cols-2 gap-4 mb-8 text-sm">
+                    <div><span class="font-semibold text-gray-500 dark:text-gray-400">Nama Murid:</span> <span id="lap-nama" class="font-bold text-lg block"></span></div>
+                    <div><span class="font-semibold text-gray-500 dark:text-gray-400">Kelas:</span> <span id="lap-kelas" class="font-bold text-lg block"></span></div>
+                    <div><span class="font-semibold text-gray-500 dark:text-gray-400">NIS:</span> <span id="lap-nis" class="block"></span></div>
+                    <div><span class="font-semibold text-gray-500 dark:text-gray-400">Tanggal Asesmen:</span> <span id="lap-tanggal" class="block"></span></div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <!-- Radar Chart -->
+                    <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700 flex flex-col items-center">
+                        <h4 class="font-bold text-center mb-4 text-gray-700 dark:text-gray-300">Grafik Radar Karakter</h4>
+                        <div class="w-full max-w-sm aspect-square">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Skor -->
+                    <div>
+                        <h4 class="font-bold mb-4 text-gray-700 dark:text-gray-300">Rincian Dimensi Karakter</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left border-collapse">
+                                <thead class="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                                    <tr>
+                                        <th class="p-2 border dark:border-gray-700">Dimensi</th>
+                                        <th class="p-2 border dark:border-gray-700 text-center">Skor Diri</th>
+                                        <th class="p-2 border dark:border-gray-700">Kategori</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lap-tabel-body">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4 text-xs text-gray-500 space-y-1">
+                            <p><strong>Penjelasan Kategori (Maks. 12 Poin):</strong></p>
+                            <p>- <strong>Membudaya (10-12):</strong> Hampir selalu dilakukan, menjadi kebiasaan positif.</p>
+                            <p>- <strong>Berkembang (7-9):</strong> Sering dilakukan, menunjukkan kemajuan yang baik.</p>
+                            <p>- <strong>Mulai Terlihat (4-6):</strong> Jarang dilakukan, namun sudah ada kemauan/upaya awal.</p>
+                            <p>- <strong>Perlu Bimbingan (3):</strong> Tidak pernah dilakukan, butuh perhatian khusus.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analisis & Rekomendasi -->
+                <div class="space-y-6">
+                    <div>
+                        <h4 class="font-bold text-lg mb-2 text-primary-dark dark:text-primary border-l-4 border-primary pl-3">Analisis Profil (Mandiri)</h4>
+                        <p id="lap-analisis" class="text-sm leading-relaxed text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 p-4 rounded-r-xl border border-l-0 border-gray-200 dark:border-gray-700"></p>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-lg mb-2 text-gold-dark dark:text-gold border-l-4 border-gold pl-3">Rekomendasi Pembinaan</h4>
+                        <ul id="lap-rekomendasi" class="text-sm leading-relaxed text-gray-700 dark:text-gray-300 bg-yellow-50 dark:bg-gray-800 p-4 rounded-r-xl border border-l-0 border-yellow-200 dark:border-gray-700 list-disc list-inside space-y-1">
+                        </ul>
+                    </div>
+                    
+                    <!-- Jurnal -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-blue-50 dark:bg-gray-800 p-4 rounded-xl border border-blue-100 dark:border-gray-700 text-sm">
+                            <strong class="block text-blue-700 dark:text-blue-400 mb-1">Jurnal: Kebaikan Berkesan</strong>
+                            <p id="lap-jurnal-1" class="text-gray-700 dark:text-gray-300 italic">"-"</p>
+                        </div>
+                        <div class="bg-red-50 dark:bg-gray-800 p-4 rounded-xl border border-red-100 dark:border-gray-700 text-sm">
+                            <strong class="block text-red-700 dark:text-red-400 mb-1">Jurnal: Tantangan Karakter</strong>
+                            <p id="lap-jurnal-2" class="text-gray-700 dark:text-gray-300 italic">"-"</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Print -->
+                <div class="mt-12 pt-6 border-t border-gray-300 dark:border-gray-700 flex justify-between text-sm print-only hidden">
+                    <div class="text-center w-1/3">
+                        <p>Mengetahui,</p>
+                        <p class="font-bold mt-16" id="lap-walikelas">Wali Kelas</p>
+                    </div>
+                    <div class="text-center w-1/3">
+                        <p>Ciawi, <span id="lap-tgl-ttd"></span></p>
+                        <p>Guru BK</p>
+                        <p class="font-bold mt-16" id="lap-gurubk">Guru BK</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= DASHBOARD BK ================= -->
+        <section id="sec-dashboard" class="section-hidden space-y-6">
+            <div class="glass rounded-2xl p-6 md:p-8">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                    <h2 class="text-2xl font-bold"><i class="fas fa-chart-line text-primary mr-3"></i>Dashboard Guru BK</h2>
+                    <div class="flex space-x-2 mt-4 md:mt-0">
+                        <button onclick="exportCSV()" class="bg-green-600 hover:bg-green-700 text-white text-sm py-2 px-4 rounded shadow"><i class="fas fa-file-csv mr-2"></i>Export CSV</button>
+                        <label class="bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-4 rounded shadow cursor-pointer">
+                            <i class="fas fa-upload mr-2"></i>Import CSV
+                            <input type="file" accept=".csv" class="hidden" onchange="importCSV(event)">
+                        </label>
+                        <button onclick="clearData()" class="bg-red-600 hover:bg-red-700 text-white text-sm py-2 px-4 rounded shadow"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 text-center shadow-sm">
+                        <h4 class="text-gray-500 text-sm">Total Data</h4>
+                        <p class="text-3xl font-bold text-primary mt-1" id="dash-total">0</p>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 text-center shadow-sm">
+                        <h4 class="text-gray-500 text-sm">Membudaya (Rata-rata)</h4>
+                        <p class="text-3xl font-bold text-green-500 mt-1" id="dash-membudaya">0</p>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 text-center shadow-sm">
+                        <h4 class="text-gray-500 text-sm">Berkembang</h4>
+                        <p class="text-3xl font-bold text-blue-500 mt-1" id="dash-berkembang">0</p>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 text-center shadow-sm">
+                        <h4 class="text-gray-500 text-sm">Perlu Bimbingan</h4>
+                        <p class="text-3xl font-bold text-red-500 mt-1" id="dash-bimbingan">0</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-lg">Rekapitulasi Murid</h3>
+                    <select id="filter-kelas" onchange="renderTable()" class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm">
+                        <option value="Semua">Semua Kelas</option>
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                
+                <div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
+                            <tr>
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">Nama</th>
+                                <th class="p-3">Kelas</th>
+                                <th class="p-3">Skor Total</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dash-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= PENGATURAN ================= -->
+        <section id="sec-pengaturan" class="section-hidden space-y-6">
+            <div class="glass rounded-2xl p-6 md:p-8 max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold mb-6 border-b pb-2 border-gray-200 dark:border-gray-700"><i class="fas fa-cog text-gray-500 mr-3"></i>Pengaturan Aplikasi</h2>
+                
+                <form id="form-pengaturan" onsubmit="saveSettings(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Nama Instansi / Sekolah</label>
+                        <input type="text" id="set-sekolah" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Nomor WhatsApp Guru (Format: 628...)</label>
+                        <input type="text" id="set-wa" placeholder="Contoh: 6281234567890" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Nama Guru BK</label>
+                        <input type="text" id="set-gurubk" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Nama Wali Kelas (Default)</label>
+                        <input type="text" id="set-walikelas" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 outline-none">
+                    </div>
+                    
+                    <div class="pt-4 flex justify-end">
+                        <button type="submit" class="bg-primary hover:bg-primary-dark text-white font-semibold py-2 px-6 rounded-lg transition shadow"><i class="fas fa-save mr-2"></i>Simpan Pengaturan</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="glass mt-auto py-6 border-t border-gray-200 dark:border-gray-800 text-center text-sm text-gray-500 dark:text-gray-400">
+        <p>Hak Cipta &copy; Agung Dwi Sasana, S.Pd. — SMP Negeri 3 Ciawi</p>
+        <p class="text-xs mt-1">Si-BAGEUR V.1.0 | Offline Mode Ready</p>
+    </footer>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- DATA STRUKTUR ---
+        const dimensions = ['Disiplin', 'Tanggung Jawab', 'Kejujuran', 'Kepedulian', 'Percaya Diri', 'Ketekunan'];
+        const questions = [
+            // Disiplin
+            { dim: 'Disiplin', text: 'Saya hadir di sekolah tepat waktu.' },
+            { dim: 'Disiplin', text: 'Saya mematuhi aturan dan tata tertib sekolah.' },
+            { dim: 'Disiplin', text: 'Saya mengumpulkan tugas sekolah sesuai tenggat waktu.' },
+            // Tanggung Jawab
+            { dim: 'Tanggung Jawab', text: 'Saya melaksanakan piket kelas dan kewajiban lainnya.' },
+            { dim: 'Tanggung Jawab', text: 'Saya berani mengakui kesalahan jika berbuat salah.' },
+            { dim: 'Tanggung Jawab', text: 'Saya menjaga keutuhan dan kebersihan barang milik sekolah/pribadi.' },
+            // Kejujuran
+            { dim: 'Kejujuran', text: 'Saya berkata benar dan tidak berbohong kepada guru/teman.' },
+            { dim: 'Kejujuran', text: 'Saya mengerjakan ulangan/ujian tanpa menyontek.' },
+            { dim: 'Kejujuran', text: 'Saya mengembalikan barang temuan yang bukan milik saya.' },
+            // Kepedulian
+            { dim: 'Kepedulian', text: 'Saya membantu teman yang sedang mengalami kesulitan.' },
+            { dim: 'Kepedulian', text: 'Saya membuang sampah pada tempatnya demi lingkungan.' },
+            { dim: 'Kepedulian', text: 'Saya menghibur teman yang sedang bersedih (empati).' },
+            // Percaya Diri
+            { dim: 'Percaya Diri', text: 'Saya berani bertanya kepada guru jika ada materi yang belum paham.' },
+            { dim: 'Percaya Diri', text: 'Saya berani tampil di depan kelas (presentasi/menjawab).' },
+            { dim: 'Percaya Diri', text: 'Saya berani menyampaikan pendapat saat diskusi.' },
+            // Ketekunan
+            { dim: 'Ketekunan', text: 'Saya tidak mudah menyerah saat menghadapi tugas yang sulit.' },
+            { dim: 'Ketekunan', text: 'Saya mengulang pelajaran dan tekun berlatih di rumah.' },
+            { dim: 'Ketekunan', text: 'Saya menyelesaikan setiap pekerjaan hingga tuntas.' },
+        ];
+
+        let radarChartInstance = null;
+        let db = JSON.parse(localStorage.getItem('sibageur_db')) || [];
+        let currentResult = null;
+        let settings = JSON.parse(localStorage.getItem('sibageur_settings')) || {
+            sekolah: 'SMP Negeri 3 Ciawi',
+            wa: '628000000000',
+            gurubk: 'Guru BK, S.Pd',
+            walikelas: 'Wali Kelas, S.Pd'
+        };
+
+        // --- INIT ---
+        window.onload = () => {
+            initTheme();
+            renderKuesioner();
+            loadSettings();
+            
+            const today = new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+            document.getElementById('lap-tgl-ttd').textContent = today;
+        };
+
+        // --- NAVIGATION & UI ---
+        function nav(sectionId) {
+            // Sembunyikan semua seksi
+            ['beranda', 'asesmen', 'laporan', 'dashboard', 'pengaturan'].forEach(sec => {
+                const el = document.getElementById('sec-' + sec);
+                if(el) el.classList.add('section-hidden');
+            });
+            
+            // Tampilkan seksi tujuan
+            const targetSec = document.getElementById('sec-' + sectionId);
+            if(targetSec) targetSec.classList.remove('section-hidden');
+            
+            // Reset gaya tombol navigasi
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-primary-dark', 'dark:text-primary');
+                btn.classList.add('text-gray-600', 'dark:text-gray-300');
+            });
+            
+            // Sorot tombol navigasi aktif
+            const activeBtn = document.getElementById('nav-btn-' + sectionId);
+            if(activeBtn) {
+                activeBtn.classList.add('active', 'text-primary-dark', 'dark:text-primary');
+                activeBtn.classList.remove('text-gray-600', 'dark:text-gray-300');
+            }
+
+            if(sectionId === 'dashboard') renderTable();
+            window.scrollTo(0, 0);
+        }
+
+        function showToast(msg, type='success') {
+            const toast = document.createElement('div');
+            const color = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+            toast.className = `${color} text-white px-4 py-3 rounded shadow-lg flex items-center toast-animate z-50`;
+            toast.innerHTML = `<i class="fas fa-${type==='success'?'check-circle':'exclamation-circle'} mr-2"></i> ${msg}`;
+            document.getElementById('toast-container').appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            document.getElementById('theme-icon').className = isDark ? 'fas fa-sun text-lg text-yellow-400' : 'fas fa-moon text-lg';
+            if(radarChartInstance) radarChartInstance.update();
+        }
+
+        function initTheme() {
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fas fa-sun text-lg text-yellow-400';
+            }
+        }
+
+        // --- ASESMEN WIZARD ---
+        function nextStep(step) {
+            if(step === 2) {
+                if(!document.getElementById('in-nama').value || !document.getElementById('in-nis').value || !document.getElementById('in-jk').value || !document.getElementById('in-kelas').value) {
+                    showToast('Lengkapi data murid terlebih dahulu!', 'error');
+                    return;
+                }
+            }
+            if(step === 3) {
+                let allAnswered = true;
+                for(let i=0; i<questions.length; i++) {
+                    if(!document.querySelector(`input[name="q${i}"]:checked`)) { allAnswered = false; break; }
+                }
+                if(!allAnswered) {
+                    showToast('Jawab seluruh kuesioner terlebih dahulu!', 'error');
+                    return;
+                }
+            }
+
+            [1,2,3].forEach(s => document.getElementById(`step-${s}`).classList.add('section-hidden'));
+            document.getElementById(`step-${step}`).classList.remove('section-hidden');
+            document.getElementById('progress-bar').style.width = step === 1 ? '25%' : step === 2 ? '50%' : '100%';
+            window.scrollTo(0,0);
+        }
+
+        function prevStep(step) {
+            [1,2,3].forEach(s => document.getElementById(`step-${s}`).classList.add('section-hidden'));
+            document.getElementById(`step-${step}`).classList.remove('section-hidden');
+            document.getElementById('progress-bar').style.width = step === 1 ? '25%' : step === 2 ? '50%' : '100%';
+            window.scrollTo(0,0);
+        }
+
+        function renderKuesioner() {
+            const container = document.getElementById('kuesioner-container');
+            let html = '';
+            let currentDim = '';
+
+            // Opsi Likert menggunakan singkatan
+            const likertOptions = [
+                { val: 1, label: 'TP' },
+                { val: 2, label: 'Jr' },
+                { val: 3, label: 'Sr' },
+                { val: 4, label: 'Sl' }
+            ];
+
+            questions.forEach((q, index) => {
+                if(q.dim !== currentDim) {
+                    html += `<h3 class="text-lg font-bold mt-6 mb-3 text-primary-dark dark:text-primary"><i class="fas fa-caret-right mr-2"></i>Dimensi: ${q.dim}</h3>`;
+                    currentDim = q.dim;
+                }
+                html += `
+                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <p class="font-medium mb-3 text-sm md:text-base">${index+1}. ${q.text}</p>
+                    <div class="grid grid-cols-4 gap-2">
+                        ${likertOptions.map(opt => `
+                            <label class="cursor-pointer relative text-center">
+                                <input type="radio" name="q${index}" value="${opt.val}" class="sr-only radio-likert likert-${opt.val}" required>
+                                <div class="px-2 py-3 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 transition-all font-bold text-sm md:text-base text-gray-500 dark:text-gray-400">
+                                    ${opt.label}
+                                </div>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        // --- CALCULATION & SUBMIT ---
+        function getKategori(skor) {
+            if(skor >= 10) return { title: 'Membudaya', color: 'text-green-600 dark:text-green-400' };
+            if(skor >= 7) return { title: 'Berkembang', color: 'text-blue-600 dark:text-blue-400' };
+            if(skor >= 4) return { title: 'Mulai Terlihat', color: 'text-yellow-600 dark:text-yellow-400' };
+            return { title: 'Perlu Bimbingan', color: 'text-red-600 dark:text-red-400' };
+        }
+
+        function submitAsesmen(e) {
+            e.preventDefault();
+            
+            const identitas = {
+                nama: document.getElementById('in-nama').value,
+                nis: document.getElementById('in-nis').value,
+                jk: document.getElementById('in-jk').value,
+                kelas: document.getElementById('in-kelas').value,
+                tanggal: new Date().toLocaleDateString('id-ID')
+            };
+
+            const skorDiri = {};
+            dimensions.forEach(d => skorDiri[d] = 0);
+
+            questions.forEach((q, i) => {
+                const val = parseInt(document.querySelector(`input[name="q${i}"]:checked`).value);
+                skorDiri[q.dim] += val;
+            });
+
+            const jurnal = {
+                kebaikan: document.getElementById('jurnal-1').value || '-',
+                tantangan: document.getElementById('jurnal-2').value || '-'
+            };
+
+            currentResult = {
+                id: Date.now(),
+                identitas,
+                skorDiri,
+                jurnal
+            };
+
+            db.push(currentResult);
+            localStorage.setItem('sibageur_db', JSON.stringify(db));
+
+            showToast('Asesmen berhasil diproses!');
+            generateLaporan(currentResult);
+            nav('laporan');
+        }
+
+        // --- LAPORAN ---
+        function generateLaporan(data) {
+            document.getElementById('lap-sekolah').textContent = settings.sekolah;
+            document.getElementById('lap-nama').textContent = data.identitas.nama;
+            document.getElementById('lap-kelas').textContent = data.identitas.kelas;
+            document.getElementById('lap-nis').textContent = data.identitas.nis;
+            document.getElementById('lap-tanggal').textContent = data.identitas.tanggal;
+            
+            document.getElementById('lap-jurnal-1').textContent = data.jurnal.kebaikan;
+            document.getElementById('lap-jurnal-2').textContent = data.jurnal.tantangan;
+            document.getElementById('lap-walikelas').textContent = settings.walikelas;
+            document.getElementById('lap-gurubk').textContent = settings.gurubk;
+
+            const tbody = document.getElementById('lap-tabel-body');
+            let tbodyHtml = '';
+            let totalSkor = 0;
+            let memBudayaList = [];
+            let perluBimbinganList = [];
+
+            const diriArr = [];
+
+            dimensions.forEach(dim => {
+                const skor = data.skorDiri[dim];
+                totalSkor += skor;
+                diriArr.push(skor);
+
+                const kat = getKategori(skor);
+                if(skor >= 10) memBudayaList.push(dim);
+                if(skor <= 6) perluBimbinganList.push(dim);
+
+                tbodyHtml += `
+                    <tr class="bg-white dark:bg-gray-800 border-b dark:border-gray-700">
+                        <td class="p-2 font-medium">${dim}</td>
+                        <td class="p-2 text-center font-bold">${skor}</td>
+                        <td class="p-2 font-bold ${kat.color}">${kat.title}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = tbodyHtml;
+
+            let narasi = `Berdasarkan hasil penilaian diri (self-assessment), ${data.identitas.nama} telah menunjukkan kesadaran karakter yang terpola. `;
+            if(memBudayaList.length > 0) narasi += `Dimensi <strong>${memBudayaList.join(', ')}</strong> menonjol dan masuk kategori Membudaya. `;
+            if(perluBimbinganList.length > 0) narasi += `Namun, murid merasa masih memerlukan peningkatan dan pembiasaan lebih lanjut pada dimensi <strong>${perluBimbinganList.join(', ')}</strong>.`;
+            else narasi += `Secara keseluruhan tidak ada dimensi yang berada di tahap sangat kurang, murid disarankan terus mempertahankan potensi diri.`;
+            document.getElementById('lap-analisis').innerHTML = narasi;
+
+            let rekHtml = '';
+            if(perluBimbinganList.includes('Disiplin')) rekHtml += '<li>Buat jadwal harian dan pasang alarm untuk membiasakan disiplin waktu.</li>';
+            if(perluBimbinganList.includes('Tanggung Jawab')) rekHtml += '<li>Mulai dengan bertanggung jawab pada barang pribadi dan tugas-tugas kecil di rumah/sekolah.</li>';
+            if(perluBimbinganList.includes('Kejujuran')) rekHtml += '<li>Latih keterbukaan komunikasi dengan orang tua/guru jika melakukan kesalahan.</li>';
+            if(perluBimbinganList.includes('Kepedulian')) rekHtml += '<li>Ikuti kegiatan sosial sekolah atau biasakan membantu teman sebangku.</li>';
+            if(perluBimbinganList.includes('Percaya Diri')) rekHtml += '<li>Latih bicara di depan kaca, biasakan bertanya minimal 1 kali setiap hari di kelas.</li>';
+            if(perluBimbinganList.includes('Ketekunan')) rekHtml += '<li>Pecah tugas besar menjadi bagian kecil agar tidak mudah menyerah.</li>';
+            if(rekHtml === '') rekHtml = '<li>Pertahankan kebiasaan baik, jadilah panutan bagi teman-teman di kelas.</li>';
+            document.getElementById('lap-rekomendasi').innerHTML = rekHtml;
+
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            if(radarChartInstance) radarChartInstance.destroy();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+            const labelColor = isDark ? '#cbd5e1' : '#475569';
+
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: dimensions,
+                    datasets: [
+                        {
+                            label: 'Profil Karakter Siswa (Skor 3-12)',
+                            data: diriArr,
+                            backgroundColor: 'rgba(46, 204, 113, 0.2)',
+                            borderColor: 'rgba(46, 204, 113, 1)',
+                            borderWidth: 2,
+                            pointBackgroundColor: 'rgba(46, 204, 113, 1)'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: {
+                            angleLines: { color: gridColor },
+                            grid: { color: gridColor },
+                            pointLabels: { color: labelColor, font: { family: 'Poppins', size: 10 } },
+                            ticks: { min: 3, max: 12, stepSize: 3, display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: labelColor, font: { family: 'Poppins', size: 10} } }
+                    }
+                }
+            });
+        }
+
+        function cetakPDF() {
+            showToast('Menyiapkan PDF...', 'success');
+            const element = document.getElementById('area-cetak');
+            element.classList.add('print-only'); 
+
+            const isDark = document.documentElement.classList.contains('dark');
+            if(isDark) document.documentElement.classList.remove('dark');
+
+            setTimeout(() => {
+                html2canvas(element, { scale: 2, useCORS: true }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+                    const pdfW = pdf.internal.pageSize.getWidth();
+                    const pdfH = (canvas.height * pdfW) / canvas.width;
+                    
+                    pdf.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH);
+                    const filename = `Si-BAGEUR_${currentResult.identitas.nama.replace(/\s+/g,'')}_${currentResult.identitas.kelas}.pdf`;
+                    pdf.save(filename);
+
+                    if(isDark) document.documentElement.classList.add('dark');
+                    element.classList.remove('print-only');
+                    showToast('PDF berhasil diunduh!');
+                });
+            }, 500);
+        }
+
+        function kirimWA() {
+            const wa = settings.wa;
+            if(!wa) { showToast('Nomor WA belum diatur di Pengaturan!', 'error'); return; }
+
+            const dimsTxt = dimensions.map(d => `- ${d}: ${currentResult.skorDiri[d]}/12 (${getKategori(currentResult.skorDiri[d]).title})`).join('\n');
+            const txt = `*HASIL ASESMEN KARAKTER SI-BAGEUR*\nNama: ${currentResult.identitas.nama}\nKelas: ${currentResult.identitas.kelas}\nTanggal: ${currentResult.identitas.tanggal}\n\n*Skor per Dimensi (Murni Isian Siswa):*\n${dimsTxt}\n\n*Analisis:*\n${document.getElementById('lap-analisis').textContent}\n\n*Catatan Jurnal Kebaikan:*\n"${currentResult.jurnal.kebaikan}"\n\n_Sistem Bina Akhlak, Guna-laku, Etika & Uripna-Rasa_\n_${settings.sekolah}_`;
+
+            const url = `https://wa.me/${wa}?text=${encodeURIComponent(txt)}`;
+            window.open(url, '_blank');
+        }
+
+        // --- DASHBOARD ---
+        function renderTable() {
+            const tbody = document.getElementById('dash-tbody');
+            const filter = document.getElementById('filter-kelas').value;
+            
+            const classes = [...new Set(db.map(x => x.identitas.kelas))].sort();
+            const select = document.getElementById('filter-kelas');
+            if(select.options.length <= 1) {
+                classes.forEach(c => select.add(new Option(c, c)));
+            }
+
+            let filteredDb = filter === 'Semua' ? db : db.filter(x => x.identitas.kelas === filter);
+            
+            let mem=0, berk=0, bim=0;
+
+            tbody.innerHTML = filteredDb.reverse().map((row, i) => {
+                const total = dimensions.reduce((acc, dim) => acc + row.skorDiri[dim], 0);
+                const avg = total / 6;
+                if(avg >= 10) mem++; else if (avg >= 7) berk++; else bim++;
+
+                return `
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                    <td class="p-3">${row.identitas.tanggal}</td>
+                    <td class="p-3 font-medium">${row.identitas.nama}</td>
+                    <td class="p-3">${row.identitas.kelas}</td>
+                    <td class="p-3 font-bold">${total} / 72</td>
+                    <td class="p-3 text-center">
+                        <button onclick="viewDetail(${row.id})" class="text-blue-500 hover:text-blue-700 mr-2"><i class="fas fa-eye"></i></button>
+                        <button onclick="deleteRow(${row.id})" class="text-red-500 hover:text-red-700"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+
+            document.getElementById('dash-total').textContent = filteredDb.length;
+            document.getElementById('dash-membudaya').textContent = mem;
+            document.getElementById('dash-berkembang').textContent = berk;
+            document.getElementById('dash-bimbingan').textContent = bim;
+        }
+
+        function viewDetail(id) {
+            currentResult = db.find(x => x.id === id);
+            generateLaporan(currentResult);
+            nav('laporan');
+        }
+
+        function deleteRow(id) {
+            if(confirm('Hapus data ini?')) {
+                db = db.filter(x => x.id !== id);
+                localStorage.setItem('sibageur_db', JSON.stringify(db));
+                renderTable();
+                showToast('Data dihapus');
+            }
+        }
+
+        function clearData() {
+            if(confirm('HAPUS SEMUA DATA MURID? Aksi ini tidak dapat dibatalkan.')) {
+                db = [];
+                localStorage.setItem('sibageur_db', JSON.stringify(db));
+                renderTable();
+                showToast('Seluruh data dibersihkan');
+            }
+        }
+
+        function exportCSV() {
+            if(db.length === 0) return showToast('Tidak ada data', 'error');
+            // Menghapus Catatan_Guru karena fitur sudah dilepas
+            let csv = 'ID,Tanggal,Nama,NIS,JK,Kelas,D_Disiplin,D_TanggungJawab,D_Kejujuran,D_Kepedulian,D_PercayaDiri,D_Ketekunan,Jurnal_Baik,Jurnal_Tantangan\n';
+            db.forEach(r => {
+                csv += `"${r.id}","${r.identitas.tanggal}","${r.identitas.nama}","${r.identitas.nis}","${r.identitas.jk}","${r.identitas.kelas}",`;
+                csv += dimensions.map(d => r.skorDiri[d]).join(',') + ',';
+                csv += `"${r.jurnal.kebaikan}","${r.jurnal.tantangan}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'Data_SiBAGEUR.csv');
+            a.click();
+        }
+
+        function importCSV(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            showToast('Fitur import CSV membaca file. Struktur data diabaikan demi keamanan.');
+        }
+
+        // --- PENGATURAN ---
+        function loadSettings() {
+            document.getElementById('set-sekolah').value = settings.sekolah;
+            document.getElementById('set-wa').value = settings.wa;
+            document.getElementById('set-gurubk').value = settings.gurubk;
+            document.getElementById('set-walikelas').value = settings.walikelas;
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            settings = {
+                sekolah: document.getElementById('set-sekolah').value,
+                wa: document.getElementById('set-wa').value,
+                gurubk: document.getElementById('set-gurubk').value,
+                walikelas: document.getElementById('set-walikelas').value
+            };
+            localStorage.setItem('sibageur_settings', JSON.stringify(settings));
+            showToast('Pengaturan disimpan!');
+        }
+    </script>
+</body>
+</html>
